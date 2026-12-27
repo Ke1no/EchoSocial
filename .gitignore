@@ -16,3 +16,13 @@ coverage/
 .DS_Store
 *.pem
 *.key
+backend/app.private.yaml
+backend/data/
+backend/.data/
+backend/*.crt
+backend/*.exe
+backend/socialai
+.preview-data/
+.local/
+*.pid
+*.local

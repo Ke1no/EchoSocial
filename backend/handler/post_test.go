@@ -25,7 +25,7 @@ func TestUploadContract(t *testing.T) {
 			r := httptest.NewRequest(c.method, "/upload", strings.NewReader(c.body))
 			r.Header.Set("Content-Type", c.contentType)
 			w := httptest.NewRecorder()
-			InitRouter().ServeHTTP(w, r)
+			testRouter(t, t.TempDir()).ServeHTTP(w, r)
 			if w.Code != c.status {
 				t.Fatalf("got %d, want %d: %s", w.Code, c.status, w.Body.String())
 			}

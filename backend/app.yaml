@@ -1,0 +1,24 @@
+# Copy to app.private.yaml and replace the examples in that file before deployment.
+# Read ../docs/CLOUD.md for service-account, networking and billing requirements.
+runtime: go125
+instance_class: F2
+automatic_scaling:
+  min_instances: 0
+  max_instances: 2
+  max_concurrent_requests: 5
+handlers:
+  - url: /.*
+    secure: always
+    script: auto
+env_variables:
+  STORAGE_MODE: "cloud"
+  ALLOWED_ORIGINS: "https://frontend.example.invalid"
+  ELASTICSEARCH_URL: "https://search.example.invalid:9200"
+  GCS_BUCKET: "replace-with-private-bucket"
+  JWT_SECRET_RESOURCE: "projects/PROJECT_ID/secrets/echosocial-jwt/versions/1"
+  ELASTICSEARCH_API_KEY_RESOURCE: "projects/PROJECT_ID/secrets/echosocial-es/versions/1"
+# For a private Elasticsearch endpoint on Compute Engine:
+#  ELASTICSEARCH_CA_FILE: "es-public-ca.crt"
+# vpc_access_connector:
+#   name: "projects/PROJECT_ID/locations/REGION/connectors/CONNECTOR_NAME"
+#   egress_setting: private-ranges-only
