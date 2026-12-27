@@ -1,2 +1,11 @@
-// Course Lesson 30 wire format. This is not a verified identity.
-export interface Post { id: string; user: string; message: string; url: string; type: string }
+export type Post = {
+  id: string
+  user: string
+  message: string
+  url: string
+  type: 'image' | 'video'
+  createdAt: string
+  contentType: string
+}
+export type Session = { token: string; username: string; demo: boolean }
+export type SearchMode = 'keywords' | 'user'

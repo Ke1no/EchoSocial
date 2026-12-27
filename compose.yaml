@@ -1,0 +1,26 @@
+services:
+  api:
+    build: ./backend
+    ports:
+      - "127.0.0.1:8092:8080"
+    volumes:
+      - posts:/app/data
+    environment:
+      ALLOWED_ORIGINS: "http://localhost:3002,http://127.0.0.1:3002"
+  web:
+    build:
+      context: ./frontend
+      args:
+        NETWORKAI_BACKEND_URL: "http://api:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NETWORKAI_BACKEND_URL: "http://api:8080"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_IMAGE_MODEL: ${OPENAI_IMAGE_MODEL:-gpt-image-2}
+      OPENAI_AGENT_MODEL: ${OPENAI_AGENT_MODEL:-gpt-4.1-mini}
+    ports:
+      - "127.0.0.1:3002:3000"
+volumes:
+  posts:

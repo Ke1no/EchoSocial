@@ -1,7 +1,10 @@
 import type { Metadata } from 'next'
-import type { ReactNode } from 'react'
 import './globals.css'
-export const metadata: Metadata = { title: 'EchoSocial · Project scaffold', description: 'Course-aligned Go and Next.js project in progress.' }
-export default function RootLayout({ children }: { children: ReactNode }) {
+
+export const metadata: Metadata = {
+  title: 'EchoSocial — Discover',
+  description: 'Discover visual work, meet the people behind it and share your own.',
+}
+export default function Layout({ children }: { children: React.ReactNode }) {
   return <html lang="en"><body>{children}</body></html>
 }
