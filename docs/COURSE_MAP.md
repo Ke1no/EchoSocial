@@ -1,16 +1,20 @@
-# Course alignment
+# NetworkAI course map
 
-Source: user-provided [September 2026 Project Course Archive 2](https://docs.google.com/document/d/1s6NmhrRue31JVLkQzwpn_ZFW-_ctMEkPcCBRmvNiyIY/edit), read 2026-10-26.
+EchoSocial is the portfolio name of this implementation. The course archive and Coding Pad informed the behavior. The implementation uses original code and artwork.
 
-The readable document contains Lessons 23, 25, 29 and 30. Later implementation lessons were not present.
+| Lessons | Implementation | How to check |
+| --- | --- | --- |
+| 23, 25, 29–30 | Go packages, handlers, validation and retained JSON echo | `backend/handler/post_test.go` and `/upload` |
+| 31–32 | Elasticsearch index setup, author and caption search | `backend/cloud/elastic.go` and HTTP adapter tests |
+| 33 | Multipart publishing and Cloud Storage | `backend/handler/media.go` and `backend/cloud/gcs.go` |
+| 34–35 | Registration, JWT login, CORS, owner deletion, App Engine configuration | `backend/handler/api_test.go` and `backend/app.yaml` |
+| 36–37 | Service boundaries, Next.js App Router, responsive gallery | `/about`, `/` and [architecture](ARCHITECTURE.md) |
+| 38–40 | Form validation, session restore, cancellation, preview and upload | [Demo steps](SHOWCASE.md) |
+| 42 | Delete confirmation and image generation or editing | `/api/image` and `/api/ai/image` use the same handler |
+| 43–44 | Personal context, tool calling, retrieval and grounded answers | `frontend/src/lib/server/content-agent.ts` and `frontend/tests/ai.test.ts` |
 
-| Section | Used here |
-| --- | --- |
-| Project introduction | Target Next.js/React/TypeScript/Tailwind/shadcn, Go/JWT, Elasticsearch, OpenAI, App Engine/GCE architecture |
-| Lesson 23 / 25 | Go language foundation |
-| Lesson 29 | Environment and GCE setup retained as deployment notes, not executed |
-| Lesson 30 | `socialai`, `main.go`, `model/model.go`, `handler/post.go`, `handler/router.go`, Gorilla Mux, POST `/upload` |
+Lesson 41 covers the separate team project. This repository focuses on NetworkAI. Deployment templates need real cloud configuration.
 
-Changes around the lesson example: malformed JSON returns an error instead of panic; body size is limited; empty/oversize messages are rejected; the HTTP server has timeouts and defaults to loopback.
-The Next.js screen is a newly authored scaffold, not a claim that a frontend lesson was present. Acknowledgement text and the Post JSON field names match the lesson.
-The overview names an OpenAI image model; no provider is called and no model availability is assumed here. Select and verify a model when integrating the provider.
+## Implementation choices
+
+The Next.js proxy preserves the original EchoSocial same-origin setup. Go's standard router replaces the earlier external router. The current API returns 201 for newly created users and posts. The browser checks successful HTTP responses across the 2xx range. The AI routes call the provider's HTTP APIs with native fetch. Mock tests exercise the wire formats. Both image URLs in the notes work, and ownership is enforced even when the client hides the delete button.

@@ -6,10 +6,8 @@ COPY cloud ./cloud
 COPY handler ./handler
 COPY model ./model
 COPY storage ./storage
-RUN go test ./... && go build -trimpath -ldflags="-s -w" -o /out/echosocial .
-# Seed media is optional. Keep the compiler layer cached when only images change.
-COPY . /assets
-RUN mkdir -p /assets/seed
+COPY seed ./seed
+RUN mkdir -p /out && go test ./... && go build -trimpath -ldflags="-s -w" -o /out/echosocial .
 
 FROM alpine:3.22
 WORKDIR /app
@@ -17,7 +15,7 @@ RUN addgroup -S -g 10001 echoapp && adduser -S -D -H -u 10001 -G echoapp echoapp
     && mkdir -p /app/data && chown echoapp:echoapp /app/data && chmod 700 /app/data
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /out/echosocial /app/echosocial
-COPY --from=build /assets/seed /app/seed
+COPY --from=build /src/seed /app/seed
 ENV LISTEN_ADDR=:8080 DATA_DIR=/app/data SEED_DIR=/app/seed
 EXPOSE 8080
 USER 10001:10001

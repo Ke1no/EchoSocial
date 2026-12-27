@@ -1,5 +1,7 @@
 import { Buffer } from 'node:buffer'
 
+if (typeof window !== 'undefined') throw new Error('The AI provider is server-only.')
+
 export class RequestError extends Error {
   constructor(readonly status: number, message: string) { super(message) }
 }

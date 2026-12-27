@@ -46,7 +46,7 @@ export function Studio(props: AIProps & { useImage: (file: File) => void }) {
       body.set('prompt', prompt.trim())
       body.set('size', size)
       if (reference) body.set('image', reference)
-      const result = await (await request('/api/image', session.token, { method: 'POST', body, signal: AbortSignal.timeout(210000) })).json()
+      const result = await (await request('/api/ai/image', session.token, { method: 'POST', body, signal: AbortSignal.timeout(210000) })).json()
       if (!result?.image?.startsWith('data:image/png;base64,')) throw new Error('Invalid image response.')
       setImage(result.image)
     } catch (e) { setError(messageOf(e)); fail(e) } finally { setBusy(false) }
@@ -74,7 +74,7 @@ export function Studio(props: AIProps & { useImage: (file: File) => void }) {
           </label>}
         </div>
         <Access {...props}/><Alert text={error}/>
-        <button className="btn primary" disabled={!session || session.demo || busy || !configured || !prompt.trim()}>
+        <button className="btn primary" disabled={!session || session.demo || busy || !prompt.trim()}>
           {busy ? <Spinner/> : <WandSparkles size={18}/>} {busy ? 'Working…' : reference ? 'Generate edit' : 'Generate image'}
         </button>
         <p className="hint">Your prompt and reference go to OpenAI when you generate. API charges may apply.</p>

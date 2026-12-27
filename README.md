@@ -1,69 +1,55 @@
 # EchoSocial
 
-### A typed web client meets a Go API
+A visual community built with Next.js, TypeScript and Go. Find a creator, publish a photo or video, and ask a networking assistant to draft an introduction using real captions. AI Studio turns a prompt or reference image into a private draft for review.
 
-An AI social-network project starting with a working client-to-server message flow. Compose a message in Next.js, submit it to the Go handler, and inspect the server acknowledgement.
+[中文启动指南](docs/START_HERE_CN.md) · [API](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) · [Course map](docs/COURSE_MAP.md) · [Cloud setup](docs/CLOUD.md)
 
-**Go · Gorilla Mux · Next.js · React · TypeScript · Tailwind CSS**
+![EchoSocial discovery gallery in a desktop browser](docs/assets/echosocial-preview.jpg)
 
-[Run locally](#run-locally) · [Architecture details](docs/ARCHITECTURE.md) · [Development roadmap](docs/NEXT_STEPS.md)
+## Run on your machine
 
-![EchoSocial message submission and API acknowledgement](docs/assets/echosocial-preview.jpg)
+Install Node.js 24 and Go 1.25 or later. On Windows, double-click **Start-EchoSocial.cmd**. For another platform, run these commands at the repository root.
 
-*Actual browser capture after a successful request to the running Go API. The message is acknowledged, not stored or published.*
-
-## Engineering highlights
-
-- A Next.js form exercises the Go API through a server-side rewrite.
-- The handler bounds request size, rejects malformed JSON and validates message length.
-- Handler tests cover input validation and response behavior.
-- The project separates frontend, HTTP handlers and the post model for future persistence and authentication.
-
-## Architecture
-
-```mermaid
-flowchart LR
-  UI[Next.js form] --> Proxy[Server rewrite]
-  Proxy --> Handler[Go upload handler]
-  Handler --> Validate[Validate JSON and message]
-  Validate --> Reply[Text acknowledgement]
+```sh
+npm ci --prefix frontend
+node scripts/start.mjs
 ```
 
-## Current scope
+Open [EchoSocial](http://127.0.0.1:3002). The launcher runs the API on 8092 and the web app on 3002, both on loopback. Press Ctrl+C to stop. Use `node scripts/start.mjs --production` to build and serve an optimized client.
 
-| Working local demo | Next milestones |
-| --- | --- |
-| Message form and upload acknowledgement | Persistent posts and ownership |
-| Bounded JSON parsing and handler tests | Signup and JWT login |
-| No credentials required | Elasticsearch search and AI image generation |
+| Run mode | How to start | Persistent data |
+| --- | --- | --- |
+| Go | Launcher with Go 1.25+ or a matching binary in `.local/` | `backend/data/` |
+| SQLite preview | Launcher without Go or with `--preview` | `.preview-data/` |
+| Go in containers | `docker compose up --build` | Compose volume `posts` |
+| Cloud | [Configure Elasticsearch and private Google Cloud Storage](docs/CLOUD.md) | Dedicated indices and GCS bucket |
 
-**Status: runnable API scaffold, in active development.** The upload endpoint does not save posts, upload files or generate images. The course implementation currently reaches Go Handlers (Lesson 30). [Screenshot reproduction](docs/SHOWCASE.md).
+The preview requires Node 22.13+ with built-in SQLite. Its accounts, posts and tokens are separate from Go. To identify the active mode, open [API health](http://127.0.0.1:3002/backend/health). Windows users can also extract the Windows AMD64 API artifact from the corresponding successful **Verify EchoSocial** workflow to `.local/echosocial.exe`. The launcher gives a local Go build priority.
 
-## Run locally
+## Try it
 
-Prerequisites: Go 1.25+, Node 22.12+, npm.
+1. Open **Discover** and search for `bloom`. Switch the selector to **Creator** and enter `mika.studio`. The initial gallery contains twelve original AI-generated examples with fictional creators.
+2. Select **Sign in → Create an account**. Guest sessions last two hours. A guest loses control of posts after signing out, so use a personal account for work you want to manage.
+3. Choose **Create**, add a caption and a JPEG, PNG, GIF, WebP, MP4, MOV or WebM file up to 20 MiB. The first caption line is the card title. Open your post to download or delete it.
+4. Save posts with the bookmark button. Bookmarks are stored in the browser, scoped to the current account or signed-out view. They filter the currently returned results.
+5. With optional AI configured, open **AI Studio** to generate or edit an image. Select **Use in post** to move the draft into the composer. Only **Publish post** makes it visible to others.
+6. Try **Assistant** with “Find someone looking for a photography partner and draft an introduction.” Compare the suggestion with the search log and the retrieved captions. The assistant cannot publish or send messages.
+
+## Optional AI
+
+Copy `frontend/.env.example` to `frontend/.env.local` without overwriting existing settings. Set `OPENAI_API_KEY` on the server and choose supported models for `OPENAI_AGENT_MODEL` and `OPENAI_IMAGE_MODEL`. Restart the app. Docker Compose reads these variables from the shell or a root `.env`. Never commit credentials. Requests can incur provider charges. Guest sessions cannot call paid models.
+
+## Verify
 
 ```sh
 cd backend
-go mod download
 go test ./...
-go run .
+cd ..
+node scripts/smoke.mjs
+npm run test:ai --prefix frontend
+npm run build --prefix frontend
 ```
 
-In another terminal:
+The smoke script uses disposable SQLite storage by default. Set `BASE_URL=http://127.0.0.1:8092` to test a running local API. The workflow checks Go with the race detector, runs the same HTTP contract against Go, exercises the preview, builds Next.js and tests both AI routes against a simulated provider. Cloud and live-model checks are separate.
 
-```sh
-cd frontend
-npm ci
-npm run dev
-```
-
-Open http://localhost:3000. `/backend/upload` is proxied server-side to Go at `http://127.0.0.1:8080/upload`. If MealRoute is running on port 8080, stop it first or change Go's `LISTEN_ADDR` and the frontend `NETWORKAI_BACKEND_URL` together.
-
-```sh
-curl -X POST http://127.0.0.1:8080/upload -H 'Content-Type: application/json' -d '{"id":"demo-1","user":"demo","message":"Hello EchoSocial","url":"","type":"image"}'
-```
-
-Expected: `Post received: Hello EchoSocial`. No database write occurs.
-
-See [development roadmap](docs/NEXT_STEPS.md), [course mapping](docs/COURSE_MAP.md) and [architecture](docs/ARCHITECTURE.md).
+[Demo walkthrough](docs/SHOWCASE.md) · [Production considerations](docs/NEXT_STEPS.md)

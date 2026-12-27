@@ -1,13 +1,10 @@
-# Showcase capture notes
+# Demo walkthrough
 
-The README images are captures of the running application, not design mockups. They use only synthetic demo data.
+Start the app and open the discovery page in a fresh browser tab. The screenshot in the README is a capture of this app with its bundled gallery.
 
-## Reproduce the preview
-
-Start Go and Next.js using the README. Enter a short message and submit the form. The screenshot records the successful API acknowledgement. No post is saved or published.
-
-## Interpretation
-
-Screenshots document the visible state of this development scaffold. They do not imply a public deployment, production readiness or completion of planned features. See the README for implemented scope and validation.
-
-The screenshots show the current EchoSocial branding and replace the earlier preview assets.
+1. Search for `bloom`, then an absent phrase. Clear the search. Switch to Creator and enter `lena.park`. Use the network inspector to compare query parameters after signing in.
+2. Try mismatched passwords and verify that no registration request is sent. Register a disposable local account. A second registration with the same username returns 409.
+3. Open Create. Try an unsupported file, then a valid image without a caption. Neither attempt should send a publish request. Add a caption, publish, refresh and open the post.
+4. Use a second browser profile to search for the first author. Check that the other account cannot delete the post. In the original profile, cancel deletion once and then confirm it.
+5. With the provider key unset, submit a valid prompt from a personal session and inspect the 503 configuration response. For a controlled live test, generate a draft, then test an edit with a reference. Confirm there is no post until you publish explicitly.
+6. Compare the assistant's reply to the recorded searches. Try a goal that conflicts with an interest, a nonexistent topic, and a caption containing an instruction. The assistant should follow the current goal and treat captions as data. Never log tokens or provider credentials.

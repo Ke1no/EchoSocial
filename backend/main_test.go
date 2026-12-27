@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"testing"
+
+	"socialai/storage"
 )
 
 func TestStartupConfiguration(t *testing.T) {
@@ -22,5 +24,24 @@ func TestStartupConfiguration(t *testing.T) {
 	t.Setenv("GAE_ENV", "standard")
 	if _, err := openStore("local", dir); err == nil {
 		t.Fatal("refuse ephemeral local data on App Engine")
+	}
+}
+
+func TestPackagedSeedGallery(t *testing.T) {
+	t.Setenv("GAE_ENV", "")
+	t.Setenv("SEED_DIR", "./seed")
+	db, err := openStore("local", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery := db.(*storage.Local).Featured()
+	if len(gallery) == 0 {
+		t.Fatal("expected the packaged seed gallery")
+	}
+	for _, post := range gallery {
+		b, mime, err := db.ReadMedia(t.Context(), post.Id)
+		if err != nil || len(b) == 0 || mime != post.ContentType {
+			t.Fatalf("seed %q is unreadable", post.Message)
+		}
 	}
 }

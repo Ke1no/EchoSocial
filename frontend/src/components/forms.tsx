@@ -16,6 +16,10 @@ export function Account({ close, allowGuest, complete }: Close & {
     event?.preventDefault()
     if (busy) return
     const form = event && new FormData(event.currentTarget)
+    if (form && signup && form.get('password') !== form.get('confirm')) {
+      setError('Passwords do not match.')
+      return
+    }
     setBusy(true)
     setError('')
     try {
@@ -33,6 +37,8 @@ export function Account({ close, allowGuest, complete }: Close & {
           minLength={3} maxLength={32} disabled={busy} /></label>
         <label>Password<input required name="password" type="password" placeholder="At least 8 characters"
           minLength={8} maxLength={128} autoComplete={signup ? 'new-password' : 'current-password'} disabled={busy}/></label>
+        {signup && <label>Confirm password<input required type="password" name="confirm" autoComplete="new-password"
+          placeholder="Repeat your password" disabled={busy} minLength={8} maxLength={128}/></label>}
         <Alert text={error}/>
         <button className="btn primary" disabled={busy}>{busy ? <Spinner/> : signup ? 'Create account' : 'Sign in'}<ArrowRight size={17}/></button>
       </form>
