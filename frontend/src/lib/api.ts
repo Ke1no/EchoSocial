@@ -2,7 +2,9 @@ import type { Post, SearchMode, Session } from './types'
 export type { Post, SearchMode, Session } from './types'
 
 export class ApiError extends Error {
-  constructor(readonly status: number, message: string) { super(message) }
+  constructor(readonly status: number, message: string, readonly code?: string, readonly retryAfter = 0) {
+    super(message)
+  }
 }
 export function messageOf(err: unknown) {
   if (err instanceof TypeError) return 'Could not reach EchoSocial. Check the API and try again.'
@@ -17,7 +19,9 @@ export async function request(path: string, token?: string, init: RequestInit = 
   })
   if (!r.ok) {
     const data = await r.json().catch(() => null)
-    throw new ApiError(r.status, data?.error || 'Request failed (' + r.status + '). Please try again.')
+    const seconds = Number(r.headers.get('Retry-After'))
+    const retryAfter = r.status === 429 && Number.isInteger(seconds) && seconds > 0 && seconds <= 86400 ? seconds : 0
+    throw new ApiError(r.status, data?.error || 'Request failed (' + r.status + '). Please try again.', data?.code, retryAfter)
   }
   return r
 }

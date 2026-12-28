@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowUpRight, Download, ImagePlus, ScanLine, Sparkles, WandSparkles, UsersRound, X } from 'lucide-react'
-import { type Session, request, messageOf } from '@/lib/api'
+import { ApiError, type Session, request, messageOf } from '@/lib/api'
 import type { AgentResult } from '@/lib/content-agent'
 import { Alert, Spinner, usePreview } from './common'
 
@@ -11,10 +11,60 @@ type AIProps = {
   fail: (err: unknown) => void
 }
 function Access({ session, configured, login }: AIProps) {
+  const [checking, setChecking] = useState(false)
+  const [result, setResult] = useState('')
+  async function checkNetwork() {
+    setChecking(true)
+    setResult('')
+    try {
+      const response = await request('/api/ai/connection', undefined, { signal: AbortSignal.timeout(10000) })
+      const { network } = await response.json()
+      setResult(network === 'reachable'
+        ? 'OpenAI is reachable. This check does not verify the API key or credits.'
+        : network === 'unreachable'
+          ? 'The web server cannot reach OpenAI. On Windows, run Start-EchoSocial.cmd, then refresh this tab.'
+          : 'The connection returned an unexpected response. Check the server network before generating.')
+    } catch {
+      setResult('Could not check the connection. Make sure EchoSocial is running and refresh this tab.')
+    } finally { setChecking(false) }
+  }
   return <>
     {(!session || session.demo) && <p className="notice"><button type="button" className="link" onClick={login}>Sign in</button> with a personal account to use AI.</p>}
     {!configured && <p className="notice">AI is off. Add <code>OPENAI_API_KEY</code> to <code>frontend/.env.local</code> and restart the web server to enable it.</p>}
+    {configured && session && !session.demo && <div className="hint">
+      <button type="button" className="link" onClick={checkNetwork} disabled={checking}>
+        {checking ? 'Checking…' : 'Check OpenAI connection'}
+      </button>
+      <span role="status">{result ? ' — ' + result : ' (no generation)'}</span>
+    </div>}
   </>
+}
+
+function useAIFeedback(fail: AIProps['fail']) {
+  const [error, setError] = useState('')
+  const [limit, setLimit] = useState<{ until: number; message: string }>()
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    if (!limit) return
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((limit.until - Date.now()) / 1000))
+      setSeconds(remaining)
+      if (!remaining) setLimit(undefined)
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [limit])
+  function report(e: unknown) {
+    if (e instanceof ApiError && e.retryAfter) {
+      // A blocked retry never reached OpenAI. Keep the preceding failure visible.
+      if (e.code !== 'local_rate_limit') setError('')
+      setSeconds(e.retryAfter)
+      setLimit({ until: Date.now() + e.retryAfter * 1000, message: e.message })
+    } else {
+      setError(messageOf(e))
+    }
+    fail(e)
+  }
+  return { error, setError, report, notice: limit?.message, seconds }
 }
 
 export function Studio(props: AIProps & { useImage: (file: File) => void }) {
@@ -24,7 +74,7 @@ export function Studio(props: AIProps & { useImage: (file: File) => void }) {
   const [size, setSize] = useState('1024x1024')
   const [image, setImage] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const { error, setError, report, notice, seconds } = useAIFeedback(fail)
   const preview = usePreview(reference)
   function attach(file?: File) {
     if (!file) return
@@ -38,9 +88,8 @@ export function Studio(props: AIProps & { useImage: (file: File) => void }) {
   }
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (!session || busy || !prompt.trim()) return
+    if (!session || session.demo || !configured || busy || seconds || !prompt.trim()) return
     setBusy(true)
-    setError('')
     try {
       const body = new FormData()
       body.set('prompt', prompt.trim())
@@ -49,7 +98,8 @@ export function Studio(props: AIProps & { useImage: (file: File) => void }) {
       const result = await (await request('/api/ai/image', session.token, { method: 'POST', body, signal: AbortSignal.timeout(210000) })).json()
       if (!result?.image?.startsWith('data:image/png;base64,')) throw new Error('Invalid image response.')
       setImage(result.image)
-    } catch (e) { setError(messageOf(e)); fail(e) } finally { setBusy(false) }
+      setError('')
+    } catch (e) { report(e) } finally { setBusy(false) }
   }
   async function prepare() {
     const blob = await (await fetch(image)).blob()
@@ -73,9 +123,10 @@ export function Studio(props: AIProps & { useImage: (file: File) => void }) {
             <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e => { attach(e.target.files?.[0]); e.target.value = '' }}/>
           </label>}
         </div>
-        <Access {...props}/><Alert text={error}/>
-        <button className="btn primary" disabled={!session || session.demo || busy || !prompt.trim()}>
-          {busy ? <Spinner/> : <WandSparkles size={18}/>} {busy ? 'Working…' : reference ? 'Generate edit' : 'Generate image'}
+        <Access {...props}/>{!busy && <Alert text={error}/>}
+        {notice && <p className="notice" role="status">{notice}</p>}
+        <button className="btn primary" disabled={!session || session.demo || !configured || busy || seconds > 0 || !prompt.trim()}>
+          {busy ? <Spinner/> : <WandSparkles size={18}/>} {busy ? 'Working…' : seconds ? `Try again in ${seconds}s` : reference ? 'Generate edit' : 'Generate image'}
         </button>
         <p className="hint">Your prompt and reference go to OpenAI when you generate. API charges may apply.</p>
       </form>
@@ -97,14 +148,13 @@ export function Assistant(props: AIProps & { search: (q: string) => void; creato
   const [goal, setGoal] = useState('')
   const [interests, setInterests] = useState('')
   const [result, setResult] = useState<AgentResult>()
-  const [error, setError] = useState('')
+  const { error, setError, report, notice, seconds } = useAIFeedback(fail)
   const [busy, setBusy] = useState(false)
   async function ask(event: FormEvent) {
     event.preventDefault()
-    if (!session || busy || !goal.trim()) return
+    if (!session || session.demo || !configured || busy || seconds || !goal.trim()) return
     setBusy(true)
     setResult(undefined)
-    setError('')
     try {
       const r = await request('/api/agent', session.token, { method: 'POST',
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ goal, interests }),
@@ -112,7 +162,8 @@ export function Assistant(props: AIProps & { search: (q: string) => void; creato
       const data = await r.json()
       if (!data.reply || !Array.isArray(data.posts) || !Array.isArray(data.searches)) throw new Error('Invalid assistant response.')
       setResult(data)
-    } catch (e) { setError(messageOf(e)); fail(e) } finally { setBusy(false) }
+      setError('')
+    } catch (e) { report(e) } finally { setBusy(false) }
   }
   return <>
     <div className="intro"><h1>Networking assistant</h1><p>Find creators through their posts and draft an introduction.</p></div>
@@ -121,8 +172,11 @@ export function Assistant(props: AIProps & { search: (q: string) => void; creato
         <label>Interests<input value={interests} onChange={e => setInterests(e.target.value)} maxLength={200} disabled={busy} placeholder="Film photography, street portraits…"/></label>
         <label>What would you like to do?<textarea rows={6} value={goal} onChange={e => setGoal(e.target.value)} maxLength={2000} required disabled={busy}
           placeholder="Find a photographer looking for a partner and help me introduce myself."/></label>
-        <Access {...props}/><Alert text={error}/>
-        <button disabled={busy || !goal.trim() || !configured || !session || session.demo} className="btn primary"><Sparkles size={17}/>{busy ? 'Working…' : 'Ask assistant'}</button>
+        <Access {...props}/>{!busy && <Alert text={error}/>}
+        {notice && <p className="notice" role="status">{notice}</p>}
+        <button disabled={busy || seconds > 0 || !goal.trim() || !configured || !session || session.demo} className="btn primary">
+          <Sparkles size={17}/>{busy ? 'Working…' : seconds ? `Try again in ${seconds}s` : 'Ask assistant'}
+        </button>
         <p className="hint">This sends your request and matching captions to OpenAI. Interests apply only to this request. No messages are sent to creators.</p>
       </form>
       <div className="canvas">

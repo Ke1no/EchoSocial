@@ -19,6 +19,7 @@ jobs:
       - run: npm run build
         working-directory: frontend
       - run: node scripts/smoke.mjs
+      - run: node --test scripts/share/gateway.test.mjs
   backend:
     runs-on: ubuntu-latest
     steps:

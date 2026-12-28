@@ -12,7 +12,17 @@ Windows 下双击项目根目录的 `Start-EchoSocial.cmd`。首次运行需要 
 | `preview` | Node.js 和 SQLite 本机预览 | `.preview-data` |
 | `cloud` | Go、Elasticsearch 和 Cloud Storage | 配置的云项目 |
 
-安装 Go 1.25 或以上版本后，重启脚本会优先编译 Go 服务。也可以把该版本 GitHub Actions 生成的 Windows 程序解压为 `.local/echosocial.exe`。不同后端的数据独立保存，切换后需要在对应后端注册或登录。要继续使用预览数据，在项目根目录运行 `node scripts/start.mjs --preview`。
+Windows 启动器会优先使用已编译且与源码匹配的 Go 程序，需要重新编译时使用 Go 1.25 或以上版本。也可以把该版本 GitHub Actions 生成的 Windows 程序解压为 `.local/echosocial.exe`。不同后端的数据独立保存，切换后需要在对应后端注册或登录。要继续使用预览数据，在项目根目录运行 `node scripts/start.mjs --preview`。
+
+## 给朋友临时体验
+
+在 Windows 上双击项目根目录的 `Share-EchoSocial.cmd`，保留新窗口。首次运行会从 Cloudflare 官方 GitHub 下载并校验指定版本的 cloudflared。无需修改路由器或关闭原来的网站。窗口显示网址和访问码后，分别私下发给朋友。请勿发送本机地址、密钥或环境配置文件。
+
+手机可以扫描窗口里的二维码打开网址。二维码只包含链接，访问码在连接通过后单独显示。朋友打开网址后输入 12 位访问码，即可浏览。要试 AI，请选择 **Sign in → New here? Create an account**，注册一个临时账号，使用全新的密码。你可以用同一网址和访问码加入，注册另一个账号与朋友互动。
+
+分享版使用独立的 Go 数据目录和本机最近一次构建的网页。原来网站的账号和私人数据不会复制进去。所有访问者共用 3 次图片生成或编辑尝试、5 次助手尝试，失败也可能占用次数。请求使用你的 OpenAI API 额度，一个助手请求可能调用模型多次。分享版还允许最多 10 次发帖尝试。分享期间，浏览器与体验版之间的流量经过 Cloudflare，请只上传适合分享的内容。
+
+按 **Ctrl+C** 提前结束分享，或等待一小时自动到期。正常退出时程序会清理临时数据。突然断电或强制终止可能留下本地临时文件。再次启动会创建新链接和全新的体验空间。
 
 ## 三分钟演示
 

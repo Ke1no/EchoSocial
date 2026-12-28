@@ -1,6 +1,10 @@
 # EchoSocial
 
-A visual community built with Next.js, TypeScript and Go. Find a creator, publish a photo or video, and ask a networking assistant to draft an introduction using real captions. AI Studio turns a prompt or reference image into a private draft for review.
+[![Verify EchoSocial](https://github.com/Ke1no/EchoSocial/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/Ke1no/EchoSocial/actions/workflows/verify.yml)
+
+EchoSocial is a **Next.js, TypeScript and Go** app for sharing photos and videos. Search for collaborators by caption or creator, generate or edit an image in AI Studio, and ask the networking assistant to draft an introduction based on posts it finds.
+
+**Current release** runs locally and supports one-hour, invitation-only previews on Windows. The repository includes adapters for Elasticsearch and Google Cloud Storage plus an App Engine deployment template. Live cloud validation and a permanent public deployment are pending.
 
 [中文启动指南](docs/START_HERE_CN.md) · [API](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) · [Course map](docs/COURSE_MAP.md) · [Cloud setup](docs/CLOUD.md)
 
@@ -8,7 +12,7 @@ A visual community built with Next.js, TypeScript and Go. Find a creator, publis
 
 ## Run on your machine
 
-Install Node.js 24 and Go 1.25 or later. On Windows, double-click **Start-EchoSocial.cmd**. For another platform, run these commands at the repository root.
+Install Node.js 24 and Go 1.25 or later. On Windows, double-click **Start-EchoSocial.cmd**. From a terminal on any platform, run these commands at the repository root.
 
 ```sh
 npm ci --prefix frontend
@@ -24,7 +28,13 @@ Open [EchoSocial](http://127.0.0.1:3002). The launcher runs the API on 8092 and 
 | Go in containers | `docker compose up --build` | Compose volume `posts` |
 | Cloud | [Configure Elasticsearch and private Google Cloud Storage](docs/CLOUD.md) | Dedicated indices and GCS bucket |
 
-The preview requires Node 22.13+ with built-in SQLite. Its accounts, posts and tokens are separate from Go. To identify the active mode, open [API health](http://127.0.0.1:3002/backend/health). Windows users can also extract the Windows AMD64 API artifact from the corresponding successful **Verify EchoSocial** workflow to `.local/echosocial.exe`. The launcher gives a local Go build priority.
+The SQLite preview requires Node 22.13+ and stores accounts, posts and tokens separately from Go. Check [API health](http://127.0.0.1:3002/backend/health) for the active mode. Windows users can also extract the Windows AMD64 API artifact from a successful **Verify EchoSocial** workflow to `.local/echosocial.exe`. The desktop launcher reuses a current build when available.
+
+## Invite a friend
+
+1. On Windows, run **Share-EchoSocial.cmd** after the local setup. The launcher downloads and verifies a pinned Cloudflare Tunnel binary on first use. It starts separate Go and Next.js processes with a fresh data directory and the latest local production build.
+2. Keep the window open. After the access check, send the temporary URL and 12-character code privately. The QR code carries the URL only. Use separate temporary accounts on the same invitation to interact.
+3. The preview expires after one hour. Press Ctrl+C to stop early. The entire invitation shares three image attempts, five assistant attempts and ten post attempts. AI requests use the host's API account. Each assistant request can make up to three model calls.
 
 ## Try it
 
@@ -37,7 +47,9 @@ The preview requires Node 22.13+ with built-in SQLite. Its accounts, posts and t
 
 ## Optional AI
 
-Copy `frontend/.env.example` to `frontend/.env.local` without overwriting existing settings. Set `OPENAI_API_KEY` on the server and choose supported models for `OPENAI_AGENT_MODEL` and `OPENAI_IMAGE_MODEL`. Restart the app. Docker Compose reads these variables from the shell or a root `.env`. Never commit credentials. Requests can incur provider charges. Guest sessions cannot call paid models.
+Copy `frontend/.env.example` to `frontend/.env.local` without overwriting existing settings. Set `OPENAI_API_KEY` on the server and choose supported models for `OPENAI_AGENT_MODEL` and `OPENAI_IMAGE_MODEL`. Restart the app. Docker Compose reads these variables from the shell or a root `.env`. Never commit credentials.
+
+Sign in with a personal account and select **Check OpenAI connection** in AI Studio. This checks network reachability without sending credentials or generating content. Key permissions and available credits are separate checks. Model requests can incur charges. Guest sessions cannot call paid models.
 
 ## Verify
 
@@ -46,6 +58,7 @@ cd backend
 go test ./...
 cd ..
 node scripts/smoke.mjs
+node --test scripts/share/gateway.test.mjs
 npm run test:ai --prefix frontend
 npm run build --prefix frontend
 ```

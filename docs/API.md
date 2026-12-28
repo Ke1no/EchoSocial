@@ -25,7 +25,12 @@ Use the web origin for these routes. POST requests require a matching Origin and
 | Method | Path | Contract |
 | --- | --- | --- |
 | GET | `/api/agent` | Reports whether the server has a key without returning it. |
+| GET | `/api/ai/connection` | Checks network access to the OpenAI model catalog without sending credentials or user content. Returns `reachable`, `unreachable` or `unexpected_response` in `network`. Results are reused for 15 seconds. This does not validate the key, credit balance or model permissions. |
 | POST | `/api/agent` | JSON `goal` up to 2,000 characters and optional `interests` up to 200. Returns `reply`, `searches` and `posts`. |
 | POST | `/api/ai/image` or `/api/image` | Multipart `prompt` up to 4,000 characters, optional `image` (JPEG, PNG or WebP up to 10 MiB), optional `size`. Returns a PNG data URL in `image` plus `model`. |
 
-Image dimensions are 1024×1024, 1536×1024 or 1024×1536. Send a lowercase ASCII x in the size value. The server allows three image and eight assistant requests per account per minute, with process-wide caps of 15 and 40. Each process has its own counters.
+Image dimensions are 1024×1024, 1536×1024 or 1024×1536. Send a lowercase ASCII x in the size value.
+
+Each server process allows three image attempts and eight assistant attempts per account per minute, with shared limits of 15 and 40. Image generation and editing share a counter. Each 60-second window starts with the first accepted attempt. Failed provider calls count toward the limit. Blocked retries do not extend the window.
+
+A local 429 returns `code: "local_rate_limit"` and a `Retry-After` header in seconds. OpenAI throttling uses `provider_rate_limit` and includes a delay when one is available. For `provider_quota`, check API billing and usage limits. A `provider_network` error means the server could not connect to OpenAI. The browser never resubmits automatically.

@@ -2,6 +2,7 @@ import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { GET as status, POST as agent } from '../src/app/api/agent/route'
 import { POST as image } from '../src/app/api/image/route'
+import { GET as connection } from '../src/app/api/ai/connection/route'
 
 const origin = 'https://echo.test'
 const api = 'https://go.test'
@@ -10,7 +11,7 @@ const session = 'Bearer test-session'
 const tinyPNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII='
 
 type Call = { url: string; headers: Headers; body?: BodyInit | null }
-function serve(t: TestContext, replies: Response[]) {
+function serve(t: TestContext, replies: (Response | Error)[]) {
   process.env.OPENAI_API_KEY = 'test-only'
   process.env.OPENAI_IMAGE_MODEL = 'image-test'
   process.env.OPENAI_AGENT_MODEL = 'agent-test'
@@ -19,7 +20,9 @@ function serve(t: TestContext, replies: Response[]) {
   const calls: Call[] = []
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     calls.push({ url, headers: new Headers(init.headers), body: init.body })
-    return replies.shift() ?? new Response('Unexpected request', { status: 500 })
+    const reply = replies.shift()
+    if (reply instanceof Error) throw reply
+    return reply ?? new Response('Unexpected request', { status: 500 })
   })
   return calls
 }
@@ -48,6 +51,29 @@ function request(data: FormData | object = { goal: 'Find project partners' }, he
     method: 'POST', headers: options, body: multipart ? data : JSON.stringify(data),
   })
 }
+
+test('connection check never sends credentials or prompts and groups rapid repeat checks', async t => {
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  const calls = serve(t, [new Error('private connection details'), new Response('private', { status: 401 }), new Response('', { status: 502 })])
+  const url = origin + '/api/ai/connection'
+  const req = new Request(url, { headers: { authorization: session } })
+  assert.equal((await connection(new Request(url, { headers: { 'sec-fetch-site': 'cross-site' } }))).status, 403)
+  assert.equal(calls.length, 0)
+  const responses = await Promise.all([connection(req), connection(req)])
+  for (const r of responses) assert.deepEqual(await r.json(), { network: 'unreachable' })
+  assert.equal(calls.length, 1)
+  now += 15_000
+  assert.deepEqual(await (await connection(req)).json(), { network: 'reachable' })
+  now += 15_000
+  assert.deepEqual(await (await connection(req)).json(), { network: 'unexpected_response' })
+  assert.equal(calls.length, 3)
+  for (const call of calls) {
+    assert.equal(call.url, provider + '/models')
+    assert.equal(call.headers.has('authorization'), false)
+    assert.equal(call.body, undefined)
+  }
+})
 
 test('reject cross-origin requests, malformed credentials and unbounded bodies before network I/O', async t => {
   const calls = serve(t, [])
@@ -172,16 +198,68 @@ test('invalid tools and excess tool requests never execute', async t => {
   assert.equal(calls.length, 10)
 })
 
-test('provider errors are sanitized and the rate limit applies to verified accounts', async t => {
+test('billing errors and temporary OpenAI limits are distinct from the local limit', async t => {
+  const limited = (code: string) => Response.json(
+    { error: { code, message: 'private-error-details' } },
+    { status: 429, headers: { 'Retry-After': '17' } },
+  )
+  const calls = serve(t, [
+    user('billing'), limited('insufficient_quota'),
+    user('billing'), limited('credit_balance_exhausted'),
+    user('billing'), limited('rate_limit_exceeded'),
+  ])
+  for (const retryable of [false, false, true]) {
+    const result = await image(request(prompt()))
+    assert.equal(result.status, 429)
+    assert.equal(result.headers.get('Retry-After'), retryable ? '17' : null)
+    const body = await result.json()
+    assert.notEqual(body.code, 'local_rate_limit')
+    assert.match(body.error, retryable ? /OpenAI/ : /billing/i)
+    assert.doesNotMatch(JSON.stringify(body), /private-error-details|test-only/)
+  }
+  assert.equal(calls.length, 6)
+})
+
+test('blocked outbound requests report a network issue without leaking connection details', async t => {
+  const blocked = new TypeError('fetch failed', {
+    cause: Object.assign(new Error('private-connection-details'), { code: 'EACCES' }),
+  })
+  const calls = serve(t, [user('offline'), blocked])
+  const result = await image(request(prompt()))
+  assert.equal(result.status, 503)
+  const body = await result.json()
+  assert.match(body.error, /network/i)
+  assert.doesNotMatch(JSON.stringify(body), /private-connection-details|test-only/)
+  assert.equal(calls.length, 2)
+})
+
+test('failed attempts count toward a fixed local window and blocked retries do not extend it', async t => {
+  let now = Date.now() + 60_000
+  t.mock.method(Date, 'now', () => now)
   const calls = serve(t, [
     user('jia'), new Response('private-error-details', { status: 401 }),
-    user('jia'), generated(), user('jia'), generated(), user('jia'),
+    user('jia'), generated(), user('jia'), generated(),
+    user('jia'), user('jia'), user('jia'), generated(),
   ])
   const result = await image(request(prompt()))
   assert.equal(result.status, 502)
-  assert.doesNotMatch(await result.text(), /private-error-details|test-only/)
+  const body = await result.json()
+  assert.match(body.error, /OpenAI/)
+  assert.doesNotMatch(JSON.stringify(body), /private-error-details|test-only/)
   assert.equal((await image(request(prompt()))).status, 200)
   assert.equal((await image(request(prompt()))).status, 200)
-  assert.equal((await image(request(prompt()))).status, 429)
-  assert.equal(calls.length, 7)
+  const blocked = await image(request(prompt()))
+  assert.equal(blocked.status, 429)
+  assert.equal(blocked.headers.get('Retry-After'), '60')
+  const limit = await blocked.json()
+  assert.equal(limit.code, 'local_rate_limit')
+  assert.match(limit.error, /EchoSocial/)
+  now += 59_999
+  const almost = await image(request(prompt()))
+  assert.equal(almost.status, 429)
+  assert.equal(almost.headers.get('Retry-After'), '1')
+  assert.equal(calls.filter(call => call.url.startsWith(provider)).length, 3)
+  now += 1
+  assert.equal((await image(request(prompt()))).status, 200)
+  assert.equal(calls.length, 10)
 })
