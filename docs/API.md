@@ -14,7 +14,7 @@ The launcher listens on `http://127.0.0.1:8092`. Next.js proxies the same paths 
 | POST | `/posts` | Bearer token. Multipart `message` (1–2,000 characters) and `media_file` (up to 20 MiB). 201 with the saved post. |
 | GET | `/media/{id}` | Media by URL, with byte ranges. Treat published files as public. |
 | DELETE | `/posts/{id}` | Bearer token of the author. 204 on success, 403 for a different author, 404 for a missing post. |
-| POST | `/upload` | Legacy Lesson 30 JSON acknowledgment. No persistent write. |
+| POST | `/upload` | Acknowledges a legacy JSON request without storing a post. |
 
 Post fields are `id`, `user`, `message`, `url`, `type`, `contentType` and `createdAt`. Registration accepts 3–32 characters matching `[a-z0-9_.-]` after normalization and a password of 8–128 characters. The `guest-` prefix and sample account handles are reserved. A regular JWT lasts 24 hours.
 

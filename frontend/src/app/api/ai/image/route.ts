@@ -1,4 +1,4 @@
-// Lesson 42 uses both paths. Keep one validator and one shared implementation.
+// Both image endpoints share the same validation and request handler.
 import { handleImageRequest } from '../../../../lib/server/image-handler'
 
 export const runtime = 'nodejs'

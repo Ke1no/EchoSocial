@@ -1,10 +1,21 @@
-# Demo walkthrough
+# EchoSocial walkthrough
 
-Start the app and open the discovery page in a fresh browser tab. The screenshot in the README is a capture of this app with its bundled gallery.
+The [discovery gallery](assets/echosocial-preview.jpg) includes twelve AI-generated examples with fictional creators. The gallery, search and posting flows run locally without a model key.
 
-1. Search for `bloom`, then an absent phrase. Clear the search. Switch to Creator and enter `lena.park`. Use the network inspector to compare query parameters after signing in.
-2. Try mismatched passwords and verify that no registration request is sent. Register a disposable local account. A second registration with the same username returns 409.
-3. Open Create. Try an unsupported file, then a valid image without a caption. Neither attempt should send a publish request. Add a caption, publish, refresh and open the post.
-4. Use a second browser profile to search for the first author. Check that the other account cannot delete the post. In the original profile, cancel deletion once and then confirm it.
-5. With the provider key unset, check that AI Studio displays the setup notice and disables generation. The API tests exercise the 503 response directly. With a configured key, use **Check OpenAI connection** to verify network access. For a controlled live test, generate a draft, then try an edit with a reference. Choose **Use in post** and confirm the draft stays private until you select **Publish post**.
-6. Compare the assistant's reply to the recorded searches. Try a goal that conflicts with an interest, a nonexistent topic, and a caption containing an instruction. The assistant should follow the current goal and treat captions as data. Never log tokens or provider credentials.
+## Explore and publish
+
+1. In **Discover**, search captions for `bloom`. Switch to **Creator** and search for `mika.studio`. Use a bookmark to add a post to your saved view.
+2. Create a local account and open **Create**. Add a caption and a photo or video up to 20 MiB. The first caption line becomes the card title.
+3. Publish the post and open it to download or delete it. Only the author can delete a post. Bookmarks stay in the browser and are scoped to the current account or signed-out view.
+
+## Try AI Studio and the assistant
+
+With the optional provider configured, open **AI Studio** to generate an image or edit a reference. Choose **Use in post** to bring the draft into the composer. The image becomes public when you select **Publish post**.
+
+Ask **Assistant** to find a photography partner and draft an introduction. Compare the suggested match with the captions in the search log. The assistant cannot publish or send messages.
+
+## Temporary previews
+
+After [local setup](../README.md), run `Share-EchoSocial.cmd` on 64-bit Windows. The launcher verifies a pinned Cloudflare Tunnel binary, starts the app with separate data and checks the access gate before displaying a code.
+
+Share the URL and 12-character code privately. The QR code contains only the URL. The invitation expires after one hour or when the host presses Ctrl+C. The entire session shares three image attempts, five assistant attempts and ten post attempts. AI requests use the host's API account and an assistant request can make up to three model calls.
